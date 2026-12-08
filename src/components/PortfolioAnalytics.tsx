@@ -39,10 +39,6 @@ export function PortfolioAnalytics({
     sideFilter === "ALL" ? true : t.side === sideFilter
   );
 
-  const handleDownloadCsv = () => {
-    window.location.href = "/api/portfolio?format=csv";
-  };
-
   const handleReset = async () => {
     setResetting(true);
     try {
@@ -272,14 +268,14 @@ export function PortfolioAnalytics({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
+            <a
+              href="/api/portfolio?format=csv"
+              download="marketpulse-trade-ledger.csv"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Download CSV
-            </button>
+            </a>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Bell,
   BellRing,
@@ -45,12 +45,18 @@ export function WatchlistAndAlerts({
   onDeleteAlert,
   onResetAlert,
 }: WatchlistAndAlertsProps) {
-  const [tab, setTab] = useState<"watchlist" | "alerts">("watchlist");
+  const [tab, setTab] = useState<"watchlist" | "alerts">(
+    alertDraftSignal ? "alerts" : "watchlist"
+  );
   const [addTicker, setAddTicker] = useState<string>("");
 
-  const [alertSymbol, setAlertSymbol] = useState<string>(selectedSymbol || "RELIANCE");
+  const [alertSymbol, setAlertSymbol] = useState<string>(
+    alertDraftSignal?.symbol || selectedSymbol || "RELIANCE"
+  );
   const [condition, setCondition] = useState<AlertCondition>("ABOVE");
-  const [targetPrice, setTargetPrice] = useState<string>("");
+  const [targetPrice, setTargetPrice] = useState<string>(
+    alertDraftSignal ? (alertDraftSignal.price * 1.01).toFixed(2) : ""
+  );
   const [creatingAlert, setCreatingAlert] = useState(false);
 
   const stockMap = new Map(stocks.map((s) => [s.symbol, s]));
@@ -58,14 +64,6 @@ export function WatchlistAndAlerts({
     .map((sym) => stockMap.get(sym))
     .filter((s): s is Stock => Boolean(s));
   const unwatchedStocks = stocks.filter((s) => !watchlist.includes(s.symbol));
-
-  useEffect(() => {
-    if (alertDraftSignal) {
-      setTab("alerts");
-      setAlertSymbol(alertDraftSignal.symbol);
-      setTargetPrice((alertDraftSignal.price * 1.01).toFixed(2));
-    }
-  }, [alertDraftSignal]);
 
   const handleAddWatch = (sym: string) => {
     if (!sym) return;

@@ -8,8 +8,6 @@ import {
 import { round2 } from "@/lib/format";
 import { AlertCondition, PriceAlert } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
   try {
     const result = await withDbLock(() => {

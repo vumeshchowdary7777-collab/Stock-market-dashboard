@@ -30,32 +30,42 @@ export function AllocationDonut({
   const slices = useMemo(() => {
     if (holdings.length === 0 || totalCurrentValueInr <= 0) return [];
 
-    if (groupBy === "holding") {
-      return holdings.map((h, i) => ({
-        key: h.symbol,
-        label: h.symbol,
-        sublabel: h.exchange,
-        valueInr: h.currentValueInr,
-        percent: (h.currentValueInr / totalCurrentValueInr) * 100,
-        color: PALETTE[i % PALETTE.length],
-      }));
-    }
+    const raw =
+      groupBy === "holding"
+        ? holdings.map((h, i) => ({
+            key: h.symbol,
+            label: h.symbol,
+            sublabel: h.exchange,
+            valueInr: h.currentValueInr,
+            percent: (h.currentValueInr / totalCurrentValueInr) * 100,
+            color: PALETTE[i % PALETTE.length],
+          }))
+        : (() => {
+            const bySector = new Map<string, number>();
+            for (const h of holdings) {
+              bySector.set(
+                h.sector,
+                (bySector.get(h.sector) ?? 0) + h.currentValueInr
+              );
+            }
+            return Array.from(bySector.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([sector, val], i) => ({
+                key: sector,
+                label: sector,
+                sublabel: "Sector",
+                valueInr: val,
+                percent: (val / totalCurrentValueInr) * 100,
+                color: PALETTE[i % PALETTE.length],
+              }));
+          })();
 
-    const bySector = new Map<string, number>();
-    for (const h of holdings) {
-      bySector.set(h.sector, (bySector.get(h.sector) ?? 0) + h.currentValueInr);
-    }
-
-    return Array.from(bySector.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([sector, val], i) => ({
-        key: sector,
-        label: sector,
-        sublabel: "Sector",
-        valueInr: val,
-        percent: (val / totalCurrentValueInr) * 100,
-        color: PALETTE[i % PALETTE.length],
-      }));
+    let offset = 0;
+    return raw.map((item) => {
+      const startPercent = offset;
+      offset += item.percent;
+      return { ...item, startPercent };
+    });
   }, [holdings, totalCurrentValueInr, groupBy]);
 
   const size = 190;
@@ -64,8 +74,6 @@ export function AllocationDonut({
   const circumference = 2 * Math.PI * radius;
 
   const activeSlice = slices.find((s) => s.key === hoveredKey) ?? null;
-
-  let cumulativePercent = 0;
 
   return (
     <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col">
@@ -119,8 +127,7 @@ export function AllocationDonut({
               />
               {slices.map((slice) => {
                 const dashLen = (slice.percent / 100) * circumference;
-                const dashOffset = -(cumulativePercent / 100) * circumference;
-                cumulativePercent += slice.percent;
+                const dashOffset = -(slice.startPercent / 100) * circumference;
                 const isHovered = hoveredKey === slice.key;
 
                 return (

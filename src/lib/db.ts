@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { round2 } from "./format";
 import { createSeedDatabase } from "./seed";
@@ -13,8 +14,19 @@ import {
   Trade,
 } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "market-db.json");
+const LOCAL_DATA_DIR = path.join(process.cwd(), "data");
+const TMP_DATA_DIR = path.join(os.tmpdir(), "marketpulse-data");
+
+function resolveDataDir(): string {
+  if (process.env.VERCEL) {
+    return TMP_DATA_DIR;
+  }
+  return LOCAL_DATA_DIR;
+}
+
+const globalForDb = globalThis as typeof globalThis & {
+  __marketPulseMemoryDb?: MarketDatabase;
+};
 
 let lockQueue: Promise<void> = Promise.resolve();
 
@@ -33,44 +45,58 @@ export async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
 }
 
 export function ensureDatabase(): MarketDatabase {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-
-  if (!fs.existsSync(DB_PATH)) {
-    const seed = createSeedDatabase();
-    writeDatabaseUnsafe(seed);
-    return seed;
-  }
+  const dir = resolveDataDir();
+  const dbPath = path.join(dir, "market-db.json");
 
   try {
-    const raw = fs.readFileSync(DB_PATH, "utf-8");
+    if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+      fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+    }
+
+    if (!fs.existsSync(/*turbopackIgnore: true*/ dbPath)) {
+      const seed = globalForDb.__marketPulseMemoryDb ?? createSeedDatabase();
+      writeDatabaseUnsafe(seed);
+      return seed;
+    }
+
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ dbPath, "utf-8");
     if (!raw.trim()) {
-      const seed = createSeedDatabase();
+      const seed = globalForDb.__marketPulseMemoryDb ?? createSeedDatabase();
       writeDatabaseUnsafe(seed);
       return seed;
     }
     const parsed = JSON.parse(raw) as MarketDatabase;
     if (!parsed || !Array.isArray(parsed.stocks) || parsed.stocks.length === 0) {
-      const seed = createSeedDatabase();
+      const seed = globalForDb.__marketPulseMemoryDb ?? createSeedDatabase();
       writeDatabaseUnsafe(seed);
       return seed;
     }
+    globalForDb.__marketPulseMemoryDb = parsed;
     return parsed;
   } catch {
-    const seed = createSeedDatabase();
+    const seed = globalForDb.__marketPulseMemoryDb ?? createSeedDatabase();
     writeDatabaseUnsafe(seed);
     return seed;
   }
 }
 
 function writeDatabaseUnsafe(db: MarketDatabase): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  globalForDb.__marketPulseMemoryDb = db;
+  const candidates = [resolveDataDir(), TMP_DATA_DIR];
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+        fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+      }
+      const dbPath = path.join(dir, "market-db.json");
+      const tmpPath = `${dbPath}.tmp`;
+      fs.writeFileSync(/*turbopackIgnore: true*/ tmpPath, JSON.stringify(db, null, 2), "utf-8");
+      fs.renameSync(/*turbopackIgnore: true*/ tmpPath, /*turbopackIgnore: true*/ dbPath);
+      return;
+    } catch {
+      // Try next writable directory (e.g., /tmp on serverless platforms)
+    }
   }
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf-8");
-  fs.renameSync(tmpPath, DB_PATH);
 }
 
 export function saveDatabase(db: MarketDatabase): void {

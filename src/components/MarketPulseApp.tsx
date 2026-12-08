@@ -516,6 +516,7 @@ export function MarketPulseApp() {
             />
 
             <WatchlistAndAlerts
+              key={`desktop-${alertDraftSignal?.nonce ?? 0}`}
               stocks={stocks}
               watchlist={watchlist}
               alerts={alerts}
@@ -566,6 +567,7 @@ export function MarketPulseApp() {
               />
             ) : (
               <WatchlistAndAlerts
+                key={`mobile-${alertDraftSignal?.nonce ?? 0}`}
                 stocks={stocks}
                 watchlist={watchlist}
                 alerts={alerts}
